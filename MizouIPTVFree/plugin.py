@@ -388,17 +388,18 @@ class MizouIPTVFreeScreen(Screen):
                 self.ui_queue.put(("msg", "Failed to start local Xtream bridge on port 8095.", False))
                 return
 
-            ch_count, cat_count = load_m3u_into_bridge(url, name=name)
-            bridge_url = get_bridge_get_url()
+            user_key, ch_count, cat_count, total_bridge = load_m3u_into_bridge(url, name=name)
+            bridge_url = get_bridge_get_url(user_key)
             fake_item = {"type": "m3u", "url": bridge_url}
             ok, msg = append_to_playlists_txt(fake_item, XSTREAMITY_PLAYLISTS)
             summary = (
-                f"Local Xtream Bridge Active!\n"
-                f"Loaded: {ch_count} channels in {cat_count} categories.\n"
-                f"URL status: {msg}\n\n"
-                "Open XStreamity now (do not restart Enigma2)."
+                f"Local Xtream Bridge Active ({total_bridge} server(s) loaded)!\n"
+                f"Server: {name} ({user_key})\n"
+                f"Channels: {ch_count} in {cat_count} categories\n"
+                f"XStreamity status: {msg}\n\n"
+                "Open XStreamity now (previous servers are kept!)."
             )
-            self.ui_queue.put(("status", f"Bridge active: {ch_count} channels ready for XStreamity."))
+            self.ui_queue.put(("status", f"Bridge active: {total_bridge} server(s) | +{name} ({ch_count} ch)."))
             self.ui_queue.put(("msg", summary, True))
         except Exception as exc:
             self.ui_queue.put(("msg", f"Bridge inject failed: {exc}", False))
