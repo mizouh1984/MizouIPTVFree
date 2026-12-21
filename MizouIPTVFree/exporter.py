@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 exporter.py - Export a selected Xtream or M3U server to Enigma2 IPTV plugins:
-- MizouIPTVBouquet (writes directly into /etc/enigma2/mizou_iptv_config.json)
-- XStreamity (Xtream Codes get.php URLs only)
+- MizouIPTVBouquet (writes directly into /etc/enigma2/mizou_iptv_config.json -> "sources")
+- XStreamity (playlists.txt, uncomments '#'-disabled URLs automatically)
 - JediMakerXtream (playlists.txt)
 - Custom TXT / M3U file
 """
@@ -36,6 +36,11 @@ def _sanitize_filename(name):
 
 
 def append_to_playlists_txt(item, target_path):
+    """
+    Append URL line-by-line to playlists.txt.
+    If the exact URL exists commented out with '#' (which XStreamity does on delete),
+    automatically uncomment it instead of skipping it!
+    """
     url = build_export_url(item)
     if not url:
         return False, "Empty URL - nothing exported."
@@ -45,18 +50,40 @@ def append_to_playlists_txt(item, target_path):
         if parent:
             os.makedirs(parent, exist_ok=True)
 
-        existing = ""
+        lines = []
         if os.path.exists(target_path):
             with open(target_path, "r", encoding="utf-8", errors="ignore") as f:
-                existing = f.read()
+                lines = f.read().splitlines()
 
-        if url in existing:
-            return False, f"Already present in:\n{target_path}"
+        found_active = False
+        uncommented = False
+        new_lines = []
 
-        with open(target_path, "a", encoding="utf-8") as f:
-            if existing and not existing.endswith("\n"):
-                f.write("\n")
-            f.write(f"{url}\n")
+        for raw in lines:
+            stripped = raw.strip()
+            if stripped == url:
+                found_active = True
+                new_lines.append(raw)
+            elif stripped.startswith("#") and stripped.lstrip("#").strip() == url:
+                if not found_active and not uncommented:
+                    new_lines.append(url)
+                    uncommented = True
+                else:
+                    new_lines.append(raw)
+            else:
+                new_lines.append(raw)
+
+        if found_active:
+            return False, f"Already active in:\n{target_path}"
+
+        if uncommented:
+            with open(target_path, "w", encoding="utf-8") as f:
+                f.write("\n".join(new_lines) + "\n")
+            return True, f"Re-enabled (removed '#') in:\n{target_path}"
+
+        new_lines.append(url)
+        with open(target_path, "w", encoding="utf-8") as f:
+            f.write("\n".join(new_lines) + "\n")
 
         return True, f"Exported successfully to:\n{target_path}"
     except Exception as exc:
@@ -69,7 +96,7 @@ def export_to_xstreamity(item):
             False,
             "XStreamity supports Xtream Codes (get.php) accounts only.\n"
             "Plain M3U playlists will NOT appear in XStreamity.\n\n"
-            "Please export this M3U playlist to Mizou-IPTV-Bouquet instead.",
+            "Please export this M3U playlist to Mizou-IPTV-Bouquet or use the Local Bridge option.",
         )
 
     ok, msg = append_to_playlists_txt(item, XSTREAMITY_PLAYLISTS)
@@ -86,13 +113,15 @@ def export_to_jedi(item):
 
 
 def _find_bouquet_list_key(cfg):
-    """Detect the exact list key inside mizou_iptv_config.json without disturbing other settings."""
+    """Use confirmed 'sources' key in mizou_iptv_config.json first."""
+    if "sources" in cfg and isinstance(cfg["sources"], list):
+        return "sources"
     for key, val in cfg.items():
         if isinstance(val, list) and val:
             first = val[0]
             if isinstance(first, dict) and ("m3u_url" in first or "mode" in first or "selected_categories" in first):
                 return key
-    for candidate in ("sources", "playlists", "servers", "accounts", "items"):
+    for candidate in ("playlists", "servers", "accounts", "items"):
         if candidate in cfg and isinstance(cfg[candidate], list):
             return candidate
     return "sources"
@@ -120,12 +149,10 @@ def export_to_mizou_bouquet(item):
         list_key = _find_bouquet_list_key(cfg)
         entries = cfg.setdefault(list_key, [])
 
-        # Deduplicate by m3u_url
         for existing in entries:
             if isinstance(existing, dict) and str(existing.get("m3u_url", "")).strip() == url:
                 return False, f"Already present in Mizou-IPTV-Bouquet ({list_key}):\n{MIZOU_BOUQUET_CONFIG}"
 
-        # Build unique id slug
         existing_ids = {str(e.get("id", "")) for e in entries if isinstance(e, dict)}
         base_id = _sanitize_slug(item.get("name") or item.get("host") or "iptv_server")
         unique_id = base_id
@@ -151,7 +178,6 @@ def export_to_mizou_bouquet(item):
 
         entries.append(new_entry)
 
-        # Atomic write so mizou_iptv_config.json is never corrupted
         tmp_path = MIZOU_BOUQUET_CONFIG + ".tmp"
         with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(cfg, f, indent=2, ensure_ascii=False)
@@ -159,9 +185,9 @@ def export_to_mizou_bouquet(item):
 
         return True, (
             f"Added '{display_name}' to Mizou-IPTV-Bouquet!\n"
-            f"File: {MIZOU_BOUQUET_CONFIG}\n"
-            f"Section: {list_key}\n\n"
-            "Open Mizou-IPTV-Bouquet and refresh/update to see it."
+            f"Total sources: {len(entries)}\n"
+            f"File: {MIZOU_BOUQUET_CONFIG}\n\n"
+            "Open Mizou-IPTV-Bouquet and refresh/update to load channels."
         )
     except Exception as exc:
         return False, f"Export to Mizou-IPTV-Bouquet failed: {exc}"
