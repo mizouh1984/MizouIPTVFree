@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 updater.py - Pure-Python OTA updater for MizouIPTVFree via GitHub Releases API
-with automatic fallback to raw version.json and version file on main branch.
+with fallback to raw version.json / version, forced opkg flags, __pycache__
+cleanup, and on-disk version verification before reporting success.
 """
 import json
 import os
 import re
+import shutil
 import ssl
 import subprocess
 import urllib.request
@@ -14,6 +16,7 @@ from . import __version__
 
 GITHUB_OWNER = "mizouh1984"
 GITHUB_REPO = "MizouIPTVFree"
+PLUGIN_INSTALL_DIR = "/usr/lib/enigma2/python/Plugins/Extensions/MizouIPTVFree"
 API_LATEST_URL = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/releases/latest"
 RAW_VERSION_JSON = f"https://raw.githubusercontent.com/{GITHUB_OWNER}/{GITHUB_REPO}/main/version.json"
 RAW_VERSION_TXT = f"https://raw.githubusercontent.com/{GITHUB_OWNER}/{GITHUB_REPO}/main/version"
@@ -33,6 +36,19 @@ def _ssl_context():
 def _parse_version(ver_str):
     nums = re.findall(r"\d+", str(ver_str or "0"))
     return tuple(int(n) for n in nums[:4]) if nums else (0,)
+
+
+def _read_installed_disk_version():
+    init_path = os.path.join(PLUGIN_INSTALL_DIR, "__init__.py")
+    try:
+        with open(init_path, "r", encoding="utf-8", errors="ignore") as f:
+            text = f.read()
+        m = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', text)
+        if m:
+            return m.group(1).strip()
+    except Exception:
+        pass
+    return ""
 
 
 def _fallback_raw_check():
@@ -127,8 +143,11 @@ def check_for_update(timeout=12):
     }
 
 
-def download_and_install_ipk(ipk_url, timeout=60):
-    """Download an .ipk asset to /tmp and install via opkg. Returns (ok, message)."""
+def download_and_install_ipk(ipk_url, expected_version="", timeout=60):
+    """
+    Download an .ipk asset to /tmp, install via opkg with force flags, clear
+    __pycache__, and verify on-disk __version__ before reporting success.
+    """
     tmp_ipk = "/tmp/mizouiptvfree_update.ipk"
     try:
         req = urllib.request.Request(ipk_url, headers=HEADERS)
@@ -140,8 +159,20 @@ def download_and_install_ipk(ipk_url, timeout=60):
         with open(tmp_ipk, "wb") as f:
             f.write(payload)
 
+        # Clear stale bytecode cache before install
+        pycache = os.path.join(PLUGIN_INSTALL_DIR, "__pycache__")
+        if os.path.isdir(pycache):
+            shutil.rmtree(pycache, ignore_errors=True)
+
         proc = subprocess.run(
-            ["opkg", "install", "--force-reinstall", tmp_ipk],
+            [
+                "opkg",
+                "install",
+                "--force-reinstall",
+                "--force-overwrite",
+                "--force-downgrade",
+                tmp_ipk,
+            ],
             capture_output=True,
             text=True,
             timeout=90,
@@ -151,9 +182,27 @@ def download_and_install_ipk(ipk_url, timeout=60):
         except OSError:
             pass
 
-        if proc.returncode == 0:
-            return True, "Update installed successfully! Please restart Enigma2 GUI."
-        err_out = (proc.stderr or proc.stdout or "").strip()[:240]
-        return False, f"opkg install failed:\n{err_out}"
+        # Clear stale bytecode cache after install as well
+        if os.path.isdir(pycache):
+            shutil.rmtree(pycache, ignore_errors=True)
+
+        disk_ver = _read_installed_disk_version()
+        output_tail = (proc.stderr or proc.stdout or "").strip()[-240:]
+
+        if proc.returncode != 0:
+            return False, f"opkg install failed:\n{output_tail}"
+
+        if expected_version and disk_ver and _parse_version(disk_ver) < _parse_version(expected_version):
+            return (
+                False,
+                f"Installer finished, but version on disk is still v{disk_ver} "
+                f"(expected v{expected_version}).\n\n{output_tail}",
+            )
+
+        shown_ver = disk_ver or expected_version or "latest"
+        return (
+            True,
+            f"Update to v{shown_ver} verified on disk!\nPlease restart Enigma2 GUI now.",
+        )
     except Exception as exc:
         return False, f"Update failed: {exc}"

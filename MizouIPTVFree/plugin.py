@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """
 plugin.py - MizouIPTVFree Enigma2 Plugin (Full HD 1920x1080)
-Automatically discovers public open-source IPTV playlists (IPTV-Org & GitHub),
-checks live status in background threads, exports directly to MizouIPTVBouquet,
-JediMakerXtream, or XStreamity (with optional local M3U -> Xtream API bridge),
-and includes GitHub Releases OTA auto-update.
+Automatically checks for updates on launch (showing a popup only when a newer
+version exists), auto-discovers public open-source IPTV playlists, checks live
+status in background threads, and exports directly to MizouIPTVBouquet,
+JediMakerXtream, or XStreamity (with local M3U -> Xtream API bridge).
 """
 import queue
 import threading
@@ -180,6 +180,7 @@ class MizouIPTVFreeScreen(Screen):
         self.filtered_servers = []
         self.filter_idx = 0
         self.is_running = False
+        self.ota_popup_shown = False
         self.cancel_event = threading.Event()
         self.ui_queue = queue.Queue()
 
@@ -198,8 +199,8 @@ class MizouIPTVFreeScreen(Screen):
                 "yellow": lambda: self.start_refresh(auto_discover=True),
                 "blue": self.cycle_filter,
                 "menu": self.open_menu,
-                "info": self.start_ota_check,
-                "0": self.start_ota_check,
+                "info": lambda: self.start_ota_check(silent=False),
+                "0": lambda: self.start_ota_check(silent=False),
             },
             -1,
         )
@@ -210,7 +211,13 @@ class MizouIPTVFreeScreen(Screen):
         except AttributeError:
             self.poll_timer_conn = self.poll_timer.timeout.connect(self._process_ui_queue)
 
-        self.onFirstExecBegin.append(lambda: self.start_refresh(auto_discover=True))
+        self.onFirstExecBegin.append(self._on_first_open)
+
+    def _on_first_open(self):
+        # 1. Start silent automatic update check immediately on open
+        self.start_ota_check(silent=True)
+        # 2. Start source discovery and health check
+        self.start_refresh(auto_discover=True)
 
     def _ensure_timer(self):
         if not self.poll_timer.isActive():
@@ -233,7 +240,6 @@ class MizouIPTVFreeScreen(Screen):
             elif kind == "done":
                 self.all_servers = msg[1]
                 self.is_running = False
-                self.poll_timer.stop()
                 online_count = sum(1 for x in self.all_servers if x.get("online"))
                 self["status_label"].setText(
                     f"Done: {online_count} online / {len(self.all_servers)} total. Press OK/Green to export."
@@ -244,12 +250,10 @@ class MizouIPTVFreeScreen(Screen):
                 mtype = MessageBox.TYPE_INFO if is_ok else MessageBox.TYPE_WARNING
                 self.session.open(MessageBox, text, mtype, timeout=8)
             elif kind == "ota_result":
-                res = msg[1]
-                self.poll_timer.stop()
-                self._handle_ota_result(res)
+                res, silent = msg[1], msg[2]
+                self._handle_ota_result(res, silent=silent)
             elif kind == "ota_done":
                 ok, text = msg[1], msg[2]
-                self.poll_timer.stop()
                 mtype = MessageBox.TYPE_INFO if ok else MessageBox.TYPE_ERROR
                 self.session.open(MessageBox, text, mtype, timeout=10)
 
@@ -391,45 +395,50 @@ class MizouIPTVFreeScreen(Screen):
             summary = (
                 f"Local Xtream Bridge Active!\n"
                 f"Loaded: {ch_count} channels in {cat_count} categories.\n"
-                f"URL injected into XStreamity:\n{bridge_url}\n\n"
-                "Keep Enigma2 running and open XStreamity now."
+                f"URL status: {msg}\n\n"
+                "Open XStreamity now (do not restart Enigma2)."
             )
-            if not ok and "Already present" in msg:
-                summary += "\n(Bridge URL was already in playlists.txt — updated channels only!)"
             self.ui_queue.put(("status", f"Bridge active: {ch_count} channels ready for XStreamity."))
             self.ui_queue.put(("msg", summary, True))
         except Exception as exc:
             self.ui_queue.put(("msg", f"Bridge inject failed: {exc}", False))
 
-    def start_ota_check(self):
-        self["status_label"].setText("Checking GitHub for MizouIPTVFree updates...")
+    def start_ota_check(self, silent=False):
+        if not silent:
+            self["status_label"].setText("Checking GitHub for MizouIPTVFree updates...")
         self._ensure_timer()
-        threading.Thread(target=self._worker_ota_check, daemon=True).start()
+        threading.Thread(target=self._worker_ota_check, args=(silent,), daemon=True).start()
 
-    def _worker_ota_check(self):
+    def _worker_ota_check(self, silent):
         res = check_for_update()
-        self.ui_queue.put(("ota_result", res))
+        self.ui_queue.put(("ota_result", res, silent))
 
-    def _handle_ota_result(self, res):
+    def _handle_ota_result(self, res, silent=False):
         if res.get("error"):
-            self["status_label"].setText(f"Update check: {res['error']}")
-            self.session.open(
-                MessageBox,
-                f"Could not check updates:\n{res['error']}\n\nCurrent version: v{res['current']}",
-                MessageBox.TYPE_WARNING,
-                timeout=6,
-            )
+            if not silent:
+                self["status_label"].setText(f"Update check: {res['error']}")
+                self.session.open(
+                    MessageBox,
+                    f"Could not check updates:\n{res['error']}\n\nCurrent version: v{res['current']}",
+                    MessageBox.TYPE_WARNING,
+                    timeout=6,
+                )
             return
 
         if not res.get("available"):
-            self["status_label"].setText(f"MizouIPTVFree v{res['current']} is up to date.")
-            self.session.open(
-                MessageBox,
-                f"You already have the latest version: v{res['current']}",
-                MessageBox.TYPE_INFO,
-                timeout=5,
-            )
+            if not silent:
+                self["status_label"].setText(f"MizouIPTVFree v{res['current']} is up to date.")
+                self.session.open(
+                    MessageBox,
+                    f"You already have the latest version: v{res['current']}",
+                    MessageBox.TYPE_INFO,
+                    timeout=5,
+                )
             return
+
+        if silent and self.ota_popup_shown:
+            return
+        self.ota_popup_shown = True
 
         notes = res.get("notes") or ""
         prompt = (
@@ -437,21 +446,21 @@ class MizouIPTVFreeScreen(Screen):
             f"{notes}\n\nDownload and install now?"
         )
         self.session.openWithCallback(
-            lambda confirmed: self._confirm_ota_install(confirmed, res["ipk_url"]),
+            lambda confirmed: self._confirm_ota_install(confirmed, res["ipk_url"], res["latest"]),
             MessageBox,
             prompt,
             MessageBox.TYPE_YESNO,
         )
 
-    def _confirm_ota_install(self, confirmed, ipk_url):
+    def _confirm_ota_install(self, confirmed, ipk_url, target_ver):
         if not confirmed:
             return
-        self["status_label"].setText("Downloading and installing update...")
+        self["status_label"].setText(f"Downloading and installing v{target_ver}...")
         self._ensure_timer()
-        threading.Thread(target=self._worker_ota_install, args=(ipk_url,), daemon=True).start()
+        threading.Thread(target=self._worker_ota_install, args=(ipk_url, target_ver), daemon=True).start()
 
-    def _worker_ota_install(self, ipk_url):
-        ok, msg = download_and_install_ipk(ipk_url)
+    def _worker_ota_install(self, ipk_url, target_ver):
+        ok, msg = download_and_install_ipk(ipk_url, expected_version=target_ver)
         self.ui_queue.put(("ota_done", ok, msg))
 
     def open_menu(self):
@@ -472,14 +481,15 @@ class MizouIPTVFreeScreen(Screen):
         elif action == "recheck":
             self.start_refresh(auto_discover=False)
         elif action == "ota":
-            self.start_ota_check()
+            self.start_ota_check(silent=False)
         elif action == "info":
             text = (
                 f"Sources config file:\n{CONFIG_SOURCES_PATH}\n\n"
                 "Auto-discovery fetches open-source public playlists from:\n"
                 "- IPTV-Org (countries, Arabic, categories)\n"
                 "- Public GitHub repositories (*.m3u / *.m3u8)\n\n"
-                "Press INFO or 0 anytime to check GitHub for updates."
+                "Updates are checked automatically on launch.\n"
+                "Press INFO or 0 anytime to re-check manually."
             )
             self.session.open(MessageBox, text, MessageBox.TYPE_INFO)
 

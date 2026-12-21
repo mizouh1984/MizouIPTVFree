@@ -1,9 +1,9 @@
 {
   "name": "MizouIPTVFree",
   "package": "enigma2-plugin-extensions-mizouiptvfree",
-  "version": "1.5.1",
-  "tag": "v1.5.1",
-  "ipk_name": "enigma2-plugin-extensions-mizouiptvfree_1.5.1_all.ipk",
-  "ipk_url": "https://github.com/mizouh1984/MizouIPTVFree/releases/download/v1.5.1/enigma2-plugin-extensions-mizouiptvfree_1.5.1_all.ipk",
-  "raw_ipk_url": "https://raw.githubusercontent.com/mizouh1984/MizouIPTVFree/main/enigma2-plugin-extensions-mizouiptvfree_1.5.1_all.ipk"
+  "version": "1.5.2",
+  "tag": "v1.5.2",
+  "ipk_name": "enigma2-plugin-extensions-mizouiptvfree_1.5.2_all.ipk",
+  "ipk_url": "https://github.com/mizouh1984/MizouIPTVFree/releases/download/v1.5.2/enigma2-plugin-extensions-mizouiptvfree_1.5.2_all.ipk",
+  "raw_ipk_url": "https://raw.githubusercontent.com/mizouh1984/MizouIPTVFree/main/enigma2-plugin-extensions-mizouiptvfree_1.5.2_all.ipk"
 }
