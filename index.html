@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MizouIPTVFree — إضافة Enigma2 لجلب وفحص وتصدير قوائم IPTV</title>
+  <meta name="description" content="MizouIPTVFree: إضافة Enigma2 بواجهة Full HD لاكتشاف قوائم IPTV العامة وفحصها وتصديرها مباشرة إلى MizouIPTVBouquet و XStreamity و JediMakerXtream مع تحديث تلقائي OTA." />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-card: #111c33;
+      --bg-card-2: #16233d;
+      --border: #1f3154;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      min-height: 100vh;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    header {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.25rem;
+      color: var(--text);
+    }
+
+    .brand span {
+      color: var(--accent);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #0b1120;
+    }
+
+    .btn-primary:hover {
+      background-color: #7dd3fc;
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-card-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-sm {
+      padding: 7px 14px;
+      font-size: 0.85rem;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 46px 0 36px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .hero h1 {
+      font-size: 2.35rem;
+      line-height: 1.25;
+      margin: 14px 0;
+    }
+
+    .hero h1 span {
+      color: var(--accent);
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 1.05rem;
+      margin-bottom: 24px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .banner-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .banner-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Stats bar */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 8px;
+    }
+
+    .stat-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--accent);
+      direction: ltr;
+    }
+
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Sections */
+    section {
+      padding: 36px 0;
+    }
+
+    .section-title {
+      font-size: 1.55rem;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 24px;
+      border-radius: 4px;
+      background-color: var(--accent);
+    }
+
+    /* Install Box */
+    .install-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background-color: #070b14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .cmd-row code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      color: #7dd3fc;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .install-note {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    /* Features Grid */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .card h3 {
+      font-size: 1.08rem;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .icon-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background-color: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-weight: 800;
+      margin-bottom: 12px;
+      font-size: 0.95rem;
+    }
+
+    /* Remote table */
+    .table-wrap {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      font-size: 0.95rem;
+    }
+
+    [dir="ltr"] th, [dir="ltr"] td {
+      text-align: left;
+    }
+
+    th {
+      background-color: var(--bg-card-2);
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .key-tag {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      direction: ltr;
+    }
+
+    .k-green { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .k-yellow { background: rgba(234, 179, 8, 0.18); color: #fde047; }
+    .k-blue { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    .k-red { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .k-gray { background: rgba(148, 163, 184, 0.18); color: #e2e8f0; }
+
+    /* Footer */
+    footer {
+      margin-top: 32px;
+      border-top: 1px solid var(--border);
+      background-color: var(--bg-card);
+      padding: 24px 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (max-width: 860px) {
+      .hero {
+        grid-template-columns: 1fr;
+      }
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+      .hero h1 {
+        font-size: 1.85rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        MizouIPTV<span>Free</span>
+        <span class="badge" id="nav-version">v1.5.0</span>
+      </div>
+      <div class="nav-actions">
+        <button class="btn btn-secondary btn-sm" id="lang-toggle" type="button">English</button>
+        <a class="btn btn-secondary btn-sm" href="https://github.com/mizouh1984/MizouIPTVFree" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <span class="badge" data-i18n="hero_badge">إضافة Enigma2 — Python 3 القياسية</span>
+        <h1>MizouIPTV<span>Free</span></h1>
+        <p data-i18n="hero_desc">
+          إضافة خفيفة بواجهة Full HD 1920x1080 لاكتشاف قوائم IPTV العامة (IPTV-Org و GitHub)، وفحص اشتغالها بالتوازي، وتصدير السيرفر الذي تختاره مباشرة إلى MizouIPTVBouquet أو XStreamity أو JediMakerXtream مع زر تحديث تلقائي OTA.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" id="download-btn" href="https://github.com/mizouh1984/MizouIPTVFree/releases/latest" target="_blank" rel="noopener" data-i18n="btn_download">
+            تحميل أحدث إصدار (.ipk)
+          </a>
+          <a class="btn btn-secondary" href="#install" data-i18n="btn_install">
+            التثبيت السريع عبر SSH
+          </a>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-value" id="stat-version">v1.5.0</div>
+            <div class="stat-label" data-i18n="stat_ver">أحدث إصدار</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="stat-downloads">—</div>
+            <div class="stat-label" data-i18n="stat_dl">إجمالي التحميلات</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value">1080p</div>
+            <div class="stat-label" data-i18n="stat_ui">واجهة Full HD</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="banner-card">
+        <img src="plugin_banner.png" alt="MizouIPTVFree Banner" />
+      </div>
+    </section>
+
+    <section id="install">
+      <h2 class="section-title" data-i18n="install_title">التثبيت السريع (SSH / Telnet)</h2>
+      <div class="install-box">
+        <p data-i18n="install_sub">انسخ الأمر التالي ونفّذه على جهاز Enigma2 لتثبيت أحدث إصدار تلقائياً:</p>
+        <div class="cmd-row">
+          <code id="install-cmd">wget -qO- https://raw.githubusercontent.com/mizouh1984/MizouIPTVFree/main/install.sh | sh</code>
+          <button class="btn btn-primary btn-sm" id="copy-btn" type="button" data-i18n="btn_copy">نسخ</button>
+        </div>
+        <p class="install-note" data-i18n="install_note">
+          بعد التثبيت أعد تشغيل واجهة Enigma2 وستظهر إضافة MizouIPTVFree بأيقونتها داخل قائمة الإضافات. يعمل دون الحاجة إلى curl أو gcc.
+        </p>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="section-title" data-i18n="features_title">المميزات الرئيسية</h2>
+      <div class="grid-3">
+        <div class="card">
+          <div class="icon-pill">01</div>
+          <h3 data-i18n="f1_t">بحث تلقائي عن المصادر</h3>
+          <p data-i18n="f1_d">يجلب قوائم IPTV-Org الرسمية ومستودعات GitHub العامة (*.m3u / *.m3u8) ويحفظها دون تكرار في /etc/enigma2/iptv_sources.json.</p>
+        </div>
+        <div class="card">
+          <div class="icon-pill">02</div>
+          <h3 data-i18n="f2_t">فحص متوازي سريع</h3>
+          <p data-i18n="f2_d">يفحص حالة السيرفرات في الخلفية دون تجميد الواجهة، ويعرض الحالة (ONLINE/OFFLINE)، زمن الاستجابة (ms)، تاريخ الانتهاء، وعدد الاتصالات.</p>
+        </div>
+        <div class="card">
+          <div class="icon-pill">03</div>
+          <h3 data-i18n="f3_t">تصدير مباشر إلى MizouIPTVBouquet</h3>
+          <p data-i18n="f3_d">يكتب السيرفر المختار مباشرة داخل /etc/enigma2/mizou_iptv_config.json بكتابة ذرّية آمنة مع الحفاظ الكامل على باقي إعداداتك.</p>
+        </div>
+        <div class="card">
+          <div class="icon-pill">04</div>
+          <h3 data-i18n="f4_t">جسر محلي لـ XStreamity</h3>
+          <p data-i18n="f4_d">يتضمن جسراً محلياً خفيفاً (127.0.0.1:8095) لتحويل قوائم M3U إلى واجهة Xtream Codes API وحقنها داخل playlists.txt في XStreamity.</p>
+        </div>
+        <div class="card">
+          <div class="icon-pill">05</div>
+          <h3 data-i18n="f5_t">تحديث تلقائي OTA</h3>
+          <p data-i18n="f5_d">زر مدمج في أسفل الشاشة (INFO / 0) للتحقق من أحدث إصدار على GitHub Releases وتحميل حزمة .ipk وتثبيتها مباشرة.</p>
+        </div>
+        <div class="card">
+          <div class="icon-pill">06</div>
+          <h3 data-i18n="f6_t">توافق كامل مع Python 3</h3>
+          <p data-i18n="f6_d">مبنية بالكامل بمكتبات Python 3 القياسية (urllib و threading و json) لتعمل بسلاسة على EGAMI 11 و OpenATV و OpenPLi.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="controls">
+      <h2 class="section-title" data-i18n="controls_title">أزرار جهاز التحكم</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="th_btn">الزر</th>
+              <th data-i18n="th_action">الوظيفة</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="key-tag k-green">OK / Green</span></td>
+              <td data-i18n="c_ok">فتح قائمة التصدير (MizouIPTVBouquet / جسر XStreamity / JediMakerXtream / TXT / M3U)</td>
+            </tr>
+            <tr>
+              <td><span class="key-tag k-yellow">Yellow</span></td>
+              <td data-i18n="c_yellow">البحث التلقائي عن مصادر جديدة وإعادة فحص جميع القوائم</td>
+            </tr>
+            <tr>
+              <td><span class="key-tag k-blue">Blue</span></td>
+              <td data-i18n="c_blue">تصفية القائمة (الكل / الشغال فقط / Xtream فقط / M3U فقط)</td>
+            </tr>
+            <tr>
+              <td><span class="key-tag k-blue">INFO / 0</span></td>
+              <td data-i18n="c_info">فحص التحديثات التلقائية (GitHub Releases OTA)</td>
+            </tr>
+            <tr>
+              <td><span class="key-tag k-gray">MENU</span></td>
+              <td data-i18n="c_menu">خيارات إضافية ومعلومات ملف المصادر</td>
+            </tr>
+            <tr>
+              <td><span class="key-tag k-red">Red / Exit</span></td>
+              <td data-i18n="c_exit">إيقاف الفحص وإغلاق الإضافة</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© 2026 Mizou1984 — MizouIPTVFree</div>
+      <div>
+        <a href="https://github.com/mizouh1984/MizouIPTVFree/releases" target="_blank" rel="noopener" data-i18n="footer_releases">الإصدارات (Releases)</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const REPO = "mizouh1984/MizouIPTVFree";
+    let currentLang = "ar";
+
+    const I18N = {
+      ar: {
+        hero_badge: "إضافة Enigma2 — Python 3 القياسية",
+        hero_desc: "إضافة خفيفة بواجهة Full HD 1920x1080 لاكتشاف قوائم IPTV العامة (IPTV-Org و GitHub)، وفحص اشتغالها بالتوازي، وتصدير السيرفر الذي تختاره مباشرة إلى MizouIPTVBouquet أو XStreamity أو JediMakerXtream مع زر تحديث تلقائي OTA.",
+        btn_download: "تحميل أحدث إصدار (.ipk)",
+        btn_install: "التثبيت السريع عبر SSH",
+        stat_ver: "أحدث إصدار",
+        stat_dl: "إجمالي التحميلات",
+        stat_ui: "واجهة Full HD",
+        install_title: "التثبيت السريع (SSH / Telnet)",
+        install_sub: "انسخ الأمر التالي ونفّذه على جهاز Enigma2 لتثبيت أحدث إصدار تلقائياً:",
+        btn_copy: "نسخ",
+        btn_copied: "تم النسخ!",
+        install_note: "بعد التثبيت أعد تشغيل واجهة Enigma2 وستظهر إضافة MizouIPTVFree بأيقونتها داخل قائمة الإضافات. يعمل دون الحاجة إلى curl أو gcc.",
+        features_title: "المميزات الرئيسية",
+        f1_t: "بحث تلقائي عن المصادر",
+        f1_d: "يجلب قوائم IPTV-Org الرسمية ومستودعات GitHub العامة (*.m3u / *.m3u8) ويحفظها دون تكرار في /etc/enigma2/iptv_sources.json.",
+        f2_t: "فحص متوازي سريع",
+        f2_d: "يفحص حالة السيرفرات في الخلفية دون تجميد الواجهة، ويعرض الحالة (ONLINE/OFFLINE)، زمن الاستجابة (ms)، تاريخ الانتهاء، وعدد الاتصالات.",
+        f3_t: "تصدير مباشر إلى MizouIPTVBouquet",
+        f3_d: "يكتب السيرفر المختار مباشرة داخل /etc/enigma2/mizou_iptv_config.json بكتابة ذرّية آمنة مع الحفاظ الكامل على باقي إعداداتك.",
+        f4_t: "جسر محلي لـ XStreamity",
+        f4_d: "يتضمن جسراً محلياً خفيفاً (127.0.0.1:8095) لتحويل قوائم M3U إلى واجهة Xtream Codes API وحقنها داخل playlists.txt في XStreamity.",
+        f5_t: "تحديث تلقائي OTA",
+        f5_d: "زر مدمج في أسفل الشاشة (INFO / 0) للتحقق من أحدث إصدار على GitHub Releases وتحميل حزمة .ipk وتثبيتها مباشرة.",
+        f6_t: "توافق كامل مع Python 3",
+        f6_d: "مبنية بالكامل بمكتبات Python 3 القياسية (urllib و threading و json) لتعمل بسلاسة على EGAMI 11 و OpenATV و OpenPLi.",
+        controls_title: "أزرار جهاز التحكم",
+        th_btn: "الزر",
+        th_action: "الوظيفة",
+        c_ok: "فتح قائمة التصدير (MizouIPTVBouquet / جسر XStreamity / JediMakerXtream / TXT / M3U)",
+        c_yellow: "البحث التلقائي عن مصادر جديدة وإعادة فحص جميع القوائم",
+        c_blue: "تصفية القائمة (الكل / الشغال فقط / Xtream فقط / M3U فقط)",
+        c_info: "فحص التحديثات التلقائية (GitHub Releases OTA)",
+        c_menu: "خيارات إضافية ومعلومات ملف المصادر",
+        c_exit: "إيقاف الفحص وإغلاق الإضافة",
+        footer_releases: "الإصدارات (Releases)",
+        toggle: "English"
+      },
+      en: {
+        hero_badge: "Enigma2 Plugin — Pure Python 3",
+        hero_desc: "A lightweight Full HD 1920x1080 plugin that auto-discovers public IPTV playlists (IPTV-Org & GitHub), checks live status in parallel, and exports selected servers directly to MizouIPTVBouquet, XStreamity, or JediMakerXtream with built-in GitHub OTA updates.",
+        btn_download: "Download Latest (.ipk)",
+        btn_install: "Quick SSH Install",
+        stat_ver: "Latest Version",
+        stat_dl: "Total Downloads",
+        stat_ui: "Full HD Skin",
+        install_title: "Quick Install (SSH / Telnet)",
+        install_sub: "Copy and run this command on your Enigma2 receiver to install the latest release:",
+        btn_copy: "Copy",
+        btn_copied: "Copied!",
+        install_note: "Restart Enigma2 GUI after installing. Works without curl or gcc dependencies.",
+        features_title: "Key Features",
+        f1_t: "Auto Source Discovery",
+        f1_d: "Fetches official IPTV-Org feeds and public GitHub repositories (*.m3u / *.m3u8) into /etc/enigma2/iptv_sources.json without duplicates.",
+        f2_t: "Parallel Health Checker",
+        f2_d: "Checks servers in background threads without freezing the UI, displaying status, latency (ms), expiry date, and connections.",
+        f3_t: "Direct MizouIPTVBouquet Export",
+        f3_d: "Writes selected entries atomically into /etc/enigma2/mizou_iptv_config.json while preserving all existing settings.",
+        f4_t: "Local XStreamity Bridge",
+        f4_d: "Includes a lightweight local bridge (127.0.0.1:8095) translating M3U lists into Xtream Codes API endpoints for XStreamity.",
+        f5_t: "OTA Auto-Update",
+        f5_d: "Built-in bottom button (INFO / 0) checks GitHub Releases, downloads the latest .ipk, and installs it directly.",
+        f6_t: "Pure Python 3 Stdlib",
+        f6_d: "Zero external wheel dependencies (urllib, threading, json). Smooth on EGAMI 11, OpenATV, and OpenPLi.",
+        controls_title: "Remote Control Keys",
+        th_btn: "Key",
+        th_action: "Action",
+        c_ok: "Open export menu (MizouIPTVBouquet / XStreamity Bridge / JediMakerXtream / TXT / M3U)",
+        c_yellow: "Auto-discover public sources and re-check all lists",
+        c_blue: "Cycle filter (All / Online Only / Xtream Only / M3U Only)",
+        c_info: "Check for GitHub Releases OTA updates",
+        c_menu: "Extra options and sources file info",
+        c_exit: "Stop active checks and close plugin",
+        footer_releases: "Releases",
+        toggle: "العربية"
+      }
+    };
+
+    function applyLang(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      const dict = I18N[lang];
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.getElementById("lang-toggle").textContent = dict.toggle;
+    }
+
+    document.getElementById("lang-toggle").addEventListener("click", () => {
+      applyLang(currentLang === "ar" ? "en" : "ar");
+    });
+
+    document.getElementById("copy-btn").addEventListener("click", async () => {
+      const cmd = document.getElementById("install-cmd").textContent.trim();
+      const btn = document.getElementById("copy-btn");
+      try {
+        await navigator.clipboard.writeText(cmd);
+        btn.textContent = I18N[currentLang].btn_copied;
+        setTimeout(() => { btn.textContent = I18N[currentLang].btn_copy; }, 1800);
+      } catch (_) {}
+    });
+
+    async function loadGitHubStats() {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
+          headers: { "Accept": "application/vnd.github+json" }
+        });
+        if (!res.ok) return;
+        const releases = await res.json();
+        if (!Array.isArray(releases) || releases.length === 0) return;
+
+        let totalDownloads = 0;
+        let latestTag = "";
+        let latestIpkUrl = "";
+
+        releases.forEach((rel, idx) => {
+          if (idx === 0 && rel.tag_name) latestTag = rel.tag_name;
+          (rel.assets || []).forEach((asset) => {
+            totalDownloads += Number(asset.download_count || 0);
+            if (idx === 0 && !latestIpkUrl && String(asset.name || "").endsWith(".ipk")) {
+              latestIpkUrl = asset.browser_download_url;
+            }
+          });
+        });
+
+        if (latestTag) {
+          document.getElementById("nav-version").textContent = latestTag;
+          document.getElementById("stat-version").textContent = latestTag;
+        }
+        document.getElementById("stat-downloads").textContent = totalDownloads.toLocaleString();
+        if (latestIpkUrl) {
+          document.getElementById("download-btn").href = latestIpkUrl;
+        }
+      } catch (_) {}
+    }
+
+    loadGitHubStats();
+  </script>
+</body>
+</html>
