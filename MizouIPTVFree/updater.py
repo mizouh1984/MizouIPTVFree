@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-updater.py - Pure-Python OTA updater for MizouIPTVFree via GitHub Releases API.
+updater.py - Pure-Python OTA updater for MizouIPTVFree via GitHub Releases API
+with automatic fallback to raw version.json and version file on main branch.
 """
 import json
 import os
@@ -14,9 +15,11 @@ from . import __version__
 GITHUB_OWNER = "mizouh1984"
 GITHUB_REPO = "MizouIPTVFree"
 API_LATEST_URL = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/releases/latest"
+RAW_VERSION_JSON = f"https://raw.githubusercontent.com/{GITHUB_OWNER}/{GITHUB_REPO}/main/version.json"
+RAW_VERSION_TXT = f"https://raw.githubusercontent.com/{GITHUB_OWNER}/{GITHUB_REPO}/main/version"
 HEADERS = {
     "User-Agent": f"MizouIPTVFree/{__version__} (Enigma2 OTA)",
-    "Accept": "application/vnd.github+json",
+    "Accept": "application/vnd.github+json, application/json, text/plain",
 }
 
 
@@ -32,33 +35,43 @@ def _parse_version(ver_str):
     return tuple(int(n) for n in nums[:4]) if nums else (0,)
 
 
-def check_for_update(timeout=12):
-    """
-    Returns dict:
-      {"available": bool, "current": str, "latest": str, "ipk_url": str, "notes": str, "error": str}
-    """
+def _fallback_raw_check():
+    """Fallback check via version.json or plain version file on main branch."""
     try:
-        req = urllib.request.Request(API_LATEST_URL, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
+        req = urllib.request.Request(RAW_VERSION_JSON, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=10, context=_ssl_context()) as resp:
+            meta = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        tag = str(meta.get("version") or "").lstrip("vV").strip()
+        ipk_url = str(meta.get("raw_ipk_url") or meta.get("ipk_url") or "").strip()
+        if tag:
             return {
-                "available": False,
+                "available": (_parse_version(tag) > _parse_version(__version__)) and bool(ipk_url),
                 "current": __version__,
-                "latest": __version__,
-                "ipk_url": "",
-                "notes": "",
-                "error": "No published release found yet on GitHub.",
+                "latest": tag,
+                "ipk_url": ipk_url,
+                "notes": "From main branch version.json",
+                "error": "",
             }
-        return {
-            "available": False,
-            "current": __version__,
-            "latest": __version__,
-            "ipk_url": "",
-            "notes": "",
-            "error": f"GitHub HTTP {exc.code}",
-        }
+    except Exception:
+        pass
+
+    try:
+        req = urllib.request.Request(RAW_VERSION_TXT, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=10, context=_ssl_context()) as resp:
+            tag = resp.read().decode("utf-8", errors="ignore").strip().lstrip("vV")
+        if tag:
+            ipk_url = (
+                f"https://raw.githubusercontent.com/{GITHUB_OWNER}/{GITHUB_REPO}/main/"
+                f"enigma2-plugin-extensions-mizouiptvfree_{tag}_all.ipk"
+            )
+            return {
+                "available": _parse_version(tag) > _parse_version(__version__),
+                "current": __version__,
+                "latest": tag,
+                "ipk_url": ipk_url,
+                "notes": "From main branch version file",
+                "error": "",
+            }
     except Exception as exc:
         return {
             "available": False,
@@ -69,6 +82,28 @@ def check_for_update(timeout=12):
             "error": str(exc),
         }
 
+    return {
+        "available": False,
+        "current": __version__,
+        "latest": __version__,
+        "ipk_url": "",
+        "notes": "",
+        "error": "No release or version file found on GitHub.",
+    }
+
+
+def check_for_update(timeout=12):
+    """
+    Returns dict:
+      {"available": bool, "current": str, "latest": str, "ipk_url": str, "notes": str, "error": str}
+    """
+    try:
+        req = urllib.request.Request(API_LATEST_URL, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    except Exception:
+        return _fallback_raw_check()
+
     tag = str(data.get("tag_name") or "").lstrip("vV").strip()
     notes = str(data.get("body") or "").strip()[:300]
     ipk_url = ""
@@ -78,9 +113,12 @@ def check_for_update(timeout=12):
             ipk_url = str(asset.get("browser_download_url") or "")
             break
 
+    if not ipk_url:
+        return _fallback_raw_check()
+
     is_newer = _parse_version(tag) > _parse_version(__version__)
     return {
-        "available": is_newer and bool(ipk_url),
+        "available": is_newer,
         "current": __version__,
         "latest": tag or __version__,
         "ipk_url": ipk_url,

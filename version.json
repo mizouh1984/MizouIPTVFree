@@ -1,0 +1,9 @@
+{
+  "name": "MizouIPTVFree",
+  "package": "enigma2-plugin-extensions-mizouiptvfree",
+  "version": "1.5.0",
+  "tag": "v1.5.0",
+  "ipk_name": "enigma2-plugin-extensions-mizouiptvfree_1.5.0_all.ipk",
+  "ipk_url": "https://github.com/mizouh1984/MizouIPTVFree/releases/download/v1.5.0/enigma2-plugin-extensions-mizouiptvfree_1.5.0_all.ipk",
+  "raw_ipk_url": "https://raw.githubusercontent.com/mizouh1984/MizouIPTVFree/main/enigma2-plugin-extensions-mizouiptvfree_1.5.0_all.ipk"
+}
